@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>vision. 愿景板工作台</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC","Hiragino Sans","Noto Sans SC",sans-serif;background:#F6F2EA;color:#3A2E2A;line-height:1.8;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+/* 顶栏 */
+.top{background:#FFFFFFCC;backdrop-filter:blur(14px);border-bottom:1px solid #E8DFD0;position:sticky;top:0;z-index:50;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px}
+.top .lg{font-weight:800;font-size:1rem;letter-spacing:.02em}
+.top .lg i{color:#D8A25C;font-style:normal}
+.top .sp{flex:1}
+.tb{background:#3A2E2A;color:#FFF8EE;border:0;border-radius:99px;font-size:.72rem;font-weight:700;padding:8px 14px;font-family:inherit;cursor:pointer}
+.tb.ghost{background:#FFF;color:#3A2E2A;border:1.5px solid #E0D5C2}
+.tb.warn{background:#FFF;color:#C96A5A;border:1.5px solid #E8B4A8}
+/* 板选择 sheet */
+.sheet{position:fixed;inset:0;background:#00000044;z-index:70;display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet .inner{background:#FFF8EE;width:100%;border-radius:18px 18px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));max-height:70vh;overflow:auto}
+.sheet h3{font-size:.95rem;margin-bottom:10px}
+.brow{display:flex;flex-direction:column;gap:8px}
+.bitem{display:flex;align-items:center;gap:10px;background:#FFF;border:1.5px solid #E8DFD0;border-radius:12px;padding:12px 14px;cursor:pointer;font-size:.82rem;font-weight:600}
+.bitem .meta{font-size:.6rem;color:#B09785;font-weight:400;margin-left:auto}
+.bitem.del{color:#C96A5A;background:#FFF6F2;border-color:#E8B4A8;justify-content:center;font-size:.74rem}
+/* 画布 */
+.canvas{position:relative;margin:14px auto;max-width:640px;width:calc(100% - 28px);background:#FFFDF7;background-image:radial-gradient(#E8DFD0 1.2px,transparent 1.2px);background-size:22px 22px;border:1.5px solid #E8DFD0;border-radius:14px;overflow:hidden;min-height:520px}
+#cvTitle{position:absolute;top:12px;left:14px;right:14px;font-size:.95rem;font-weight:800;color:#3A2E2A;outline:none;min-height:1.6em}
+#cvTitle:empty:before{content:'写一个标题…';color:#C9BBA4}
+/* 卡片 */
+.card{position:absolute;border-radius:8px;box-shadow:2px 3px 0 rgba(58,46,42,.08);cursor:move;overflow:hidden}
+.card.sel{box-shadow:0 0 0 2.5px #D8A25C,3px 4px 0 rgba(58,46,42,.12)}
+.card .txt{width:100%;height:100%;padding:10px;font-size:.82rem;font-weight:600;outline:none;word-break:break-word;overflow:hidden}
+.card .img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.hdl{position:absolute;width:30px;height:30px;border-radius:50%;background:#3A2E2A;color:#FFF8EE;font-size:.62rem;display:flex;align-items:center;justify-content:center;z-index:5;cursor:pointer;font-family:monospace}
+.hdl.del{background:#C96A5A;right:-10px;top:-10px;font-size:.78rem}
+.hdl.sz{right:-10px;bottom:-10px;font-size:.78rem}
+/* 工具条 */
+.tools{position:fixed;left:0;right:0;bottom:0;background:#FFFFFFF0;backdrop-filter:blur(14px);border-top:1.5px solid #E8DFD0;z-index:60;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
+.tool{background:#FFF;border:1.5px solid #E0D5C2;border-radius:12px;padding:10px 14px;font-size:.74rem;font-weight:700;font-family:inherit;color:#3A2E2A;cursor:pointer;display:flex;align-items:center;gap:5px}
+.tool.on{background:#3A2E2A;color:#FFF8EE;border-color:#3A2E2A}
+/* 字号/颜色面板 */
+.panel{position:fixed;left:50%;bottom:74px;transform:translateX(-50%) translateY(12px);background:#FFF;border:1.5px solid #E8DFD0;border-radius:14px;padding:12px;z-index:65;display:none;box-shadow:0 6px 24px rgba(0,0,0,.1)}
+.panel.on{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.sw.on{border-color:#3A2E2A}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%) translateY(12px);background:#3A2E2A;color:#FFF8EE;font-size:.74rem;padding:9px 18px;border-radius:99px;opacity:0;transition:.3s;pointer-events:none;z-index:99}
+#toast.on{opacity:1;transform:translateX(-50%)}
+input[type=file]{display:none}
+</style>
+</head>
+<body>
+<div class="top">
+ <span class="lg">vision<i>.</i></span>
+ <span class="sp"></span>
+ <button class="tb ghost" onclick="openBoards()">我的板</button>
+ <button class="tb" onclick="exportPNG()">导出 PNG</button>
+</div>
+
+<div class="canvas" id="cv" onpointerdown="cvTap(event)">
+ <div id="cvTitle" contenteditable="true" onpointerdown="event.stopPropagation()">我的 2026</div>
+</div>
+
+<div class="tools">
+ <button class="tool" onclick="addText()">✏️ 文字</button>
+ <button class="tool" onclick="addImg()">🖼️ 贴图</button>
+ <button class="tool" onclick="togglePanel('pc')">🎨 颜色</button>
+ <button class="tool" onclick="togglePanel('pf')">🔤 字号</button>
+</div>
+<div class="panel" id="pc"></div>
+<div class="panel" id="pf">
+ <span class="tool" onclick="fontIt(-1)">A−</span><span class="tool" onclick="fontIt(1)">A+</span>
+ <span class="tool" onclick="fontW()">粗细</span><span class="tool" onclick="togglePanel();">完成</span>
+</div>
+<div id="toast"></div>
+<input type="file" id="fp" accept="image/*" onchange="pickImg(this)">
+
+<div class="sheet" id="sh" onclick="if(event.target===this)closeBoards()">
+ <div class="inner">
+  <h3>我的愿景板</h3>
+  <div class="brow" id="bl"></div>
+  <div class="brow" style="margin-top:10px">
+   <div class="bitem" onclick="newBoard()">＋ 新建一块</div>
+  </div>
+ </div>
+</div>
+
+<script>
+var P16=['#E8918F','#7FA9C4','#F2C4A0','#C9A25C','#9CB65C','#E8B4C8','#D8A25C','#A8C8B8','#F2D98E','#C4A8D8','#E8DCC6','#7C90AC','#E2A76F','#B5D0C0','#F4A9A0','#C8B4E2'];
+var PALETTE=['#FFF8EE','#FDEBEB','#EAF2EA','#F2E8F5','#EAF0F6','#FFF4E0'];
+var TCOL=['#3A2E2A','#C96A5A','#4A6B4E','#2E5A88','#8A5A9E','#B07A3A'];
+function LS(){return 'vision_boards'}
+var BOARDS=JSON.parse(localStorage.getItem(LS())||'null')||[];
+var CUR=0,SEL=-1,drag=null,scaleP=1;
+function save(){localStorage.setItem(LS(),JSON.stringify(BOARDS))}
+function $id(i){return document.getElementById(i)}
+function toast(m){var t=$id('toast');t.textContent=m;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},1500)}
+/* 板管理 */
+function loadBoard(i){
+ CUR=i;SEL=-1;
+ var b=BOARDS[i];
+ $id('cvTitle').textContent=b.title||'';
+ render();
+}
+function render(){
+ var b=BOARDS[CUR];
+ document.querySelectorAll('.card').forEach(function(c){c.remove()});
+ b.cards.forEach(function(c,i){drawCard(c,i)});
+}
+function drawCard(c,i){
+ var d=document.createElement('div');
+ d.className='card'+(SEL===i?' sel':'');
+ d.style.left=c.x+'px';d.style.top=c.y+'px';d.style.width=c.w+'px';d.style.height=c.h+'px';
+ d.style.background=c.bg;d.style.color=c.col;d.style.transform='rotate('+(c.rot||0)+'deg)';
+ d.dataset.i=i;
+ if(c.type==='img'){
+  var im=document.createElement('img');im.className='img';im.src=c.src;
+  if(c.src==='pending'){im.src='';d.style.background='linear-gradient(#EFE5D2,#E2D5BC)'}
+  d.appendChild(im);
+ }else{
+  var t=document.createElement('div');t.className='txt';t.contentEditable='true';
+  t.style.fontSize=(c.fs||16)+'px';t.style.fontWeight=c.bold?'800':'600';
+  t.textContent=c.txt||'';
+  t.onpointerdown=function(e){e.stopPropagation()};
+  t.oninput=function(){BOARDS[CUR].cards[i].txt=t.textContent;save()};
+  d.appendChild(t);
+ }
+ var hd=document.createElement('div');hd.className='hdl del';hd.textContent='✕';
+ hd.onpointerdown=function(e){e.stopPropagation();BOARDS[CUR].cards.splice(i,1);SEL=-1;save();render();toast('已撕掉这一块')};
+ d.appendChild(hd);
+ var hs=document.createElement('div');hs.className='hdl sz';hs.textContent='⤡';
+ hs.onpointerdown=function(e){e.stopPropagation();drag={mode:'size',i,x:e.clientX,y:e.clientY,w:c.w,h:c.h,c:c}};
+ d.appendChild(hs);
+ d.onpointerdown=function(e){startDrag(e,c,i,d)};
+ $id('cv').appendChild(d);
+}
+function startDrag(e,c,i,d){
+ SEL=i;render();var el=document.querySelector('.card[data-i="'+i+'"]');
+ drag={mode:'move',i,x:e.clientX,y:e.clientY,ox:c.x,oy:c.y,c:c,el:el};
+ e.stopPropagation();
+}
+window.onpointermove=function(e){
+ if(!drag)return;
+ var cvr=$id('cv').getBoundingClientRect();
+ if(drag.mode==='move'){
+  var nx=drag.ox+(e.clientX-drag.x),ny=drag.oy+(e.clientY-drag.y);
+  drag.c.x=Math.max(0,Math.min(cvr.width-drag.c.w,nx));
+  drag.c.y=Math.max(0,Math.min(cvr.height-drag.c.h,ny));
+ }else{
+  drag.c.w=Math.max(70,drag.w+(e.clientX-drag.x));
+  drag.c.h=Math.max(40,drag.h+(e.clientY-drag.y));
+ }
+ save();
+ if(drag.mode==='move'){drag.el.style.left=drag.c.x+'px';drag.el.style.top=drag.c.y+'px'}
+ else{drag.el.style.width=drag.c.w+'px';drag.el.style.height=drag.c.h+'px'}
+}
+window.onpointerup=function(){if(drag){drag=null;SEL=-1;render()}};
+function cvTap(e){SEL=-1;render()}
+/* 添加 */
+function addText(){
+ var b=BOARDS[CUR];
+ var gx=24+(b.cards.length%2)*200,gy=70+Math.floor(b.cards.length/2)*115;
+ var c={type:'txt',x:gx,y:gy,w:170,h:80,rot:(Math.random()*6-3).toFixed(1)*1,bg:PALETTE[b.cards.length%PALETTE.length],col:TCOL[b.cards.length%TCOL.length],fs:16,bold:false,txt:'写下你的愿望…'};
+ b.cards.push(c);save();SEL=b.cards.length-1;render();toast('写下来，它就先存在了');
+}
+function addImg(){$id('fp').click()}
+function pickImg(inp){
+ var f=inp.files[0];if(!f)return;
+ var r=new FileReader();
+ r.onload=function(){
+  var b=BOARDS[CUR];
+  var img=new Image();
+  img.onload=function(){
+   var w=180,h=Math.round(180*img.height/img.width);h=Math.min(h,240);w=Math.round(h*img.width/img.height);
+   var gx=24+(b.cards.length%2)*200,gy=70+Math.floor(b.cards.length/2)*115;
+ var c={type:'img',x:gx,y:gy,w:w,h:h,rot:(Math.random()*6-3).toFixed(1)*1,src:r.result,bg:'#FFF'};
+   b.cards.push(c);save();SEL=b.cards.length-1;render();toast('贴上去了 ✨');
+  };
+  img.src=r.result;
+ };
+ r.readAsDataURL(f);inp.value='';
+}
+/* 面板 */
+function togglePanel(id){
+ var p=$id(id),open=p.classList.contains('on');
+ document.querySelectorAll('.panel').forEach(function(x){x.classList.remove('on')});
+ if(!open){
+  if(id==='pc'){
+   p.innerHTML=PALETTE.concat(['#FFFFFF']).map(function(cl){return '<span class="sw" style="background:'+cl+'" onclick="colorIt(\''+cl+'\')"></span>'}).join('')
+    +'<span style="font-size:.6rem;color:#B09785;width:100%;text-align:center">底色（文字色在字号面板）</span>';
+  }
+  p.classList.add('on');
+ }
+}
+function cur(){return SEL>=0?BOARDS[CUR].cards[SEL]:null}
+function colorIt(cl){
+ var c=cur();if(!c){toast('先选一块');return}
+ c.bg=cl;save();render();toast('换好了');
+}
+function fontIt(d){
+ var c=cur();if(!c||c.type!=='txt'){toast('选一块文字卡');return}
+ c.fs=Math.max(12,Math.min(34,(c.fs||16)+d*2));save();render();
+}
+function fontW(){
+ var c=cur();if(!c||c.type!=='txt'){toast('选一块文字卡');return}
+ c.bold=!c.bold;save();render();
+}
+/* 多板 */
+function openBoards(){
+ var html=BOARDS.map(function(b,i){
+  return '<div class="bitem" onclick="loadBoard('+i+');closeBoards()">'+(b.title||'未命名板')+'<span class="meta">'+b.cards.length+' 块 · '+b.date+'</span></div>';
+ }).join('')+BOARDS.map(function(b,i){
+  return '<div class="bitem del" onclick="delBoard('+i+')">🗑 删除「'+(b.title||'未命名')+'」</div>';
+ }).join('');
+ $id('bl').innerHTML=html;
+ $id('sh').classList.add('on');
+}
+function closeBoards(){$id('sh').classList.remove('on')}
+function newBoard(){
+ BOARDS.push({title:'新愿景板',date:new Date().toLocaleDateString('zh-CN'),cards:[]});
+ save();loadBoard(BOARDS.length-1);closeBoards();toast('空白的一块，随便你贴');
+}
+function delBoard(i){
+ if(BOARDS.length<=1){toast('至少留一块');return}
+ BOARDS.splice(i,1);save();loadBoard(0);openBoards();toast('删掉了');
+}
+/* 导出：canvas 自绘（与 DOM 所见一致） */
+function exportPNG(){
+ var b=BOARDS[CUR];
+ var W=640,H=Math.max(760,170+b.cards.reduce(function(m,c){return Math.max(m,c.y+c.h)},0));
+ var cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;
+ var x=cv.getContext('2d');x.scale(2,2);
+ x.fillStyle='#FFFDF7';x.fillRect(0,0,W,H);
+ x.fillStyle='#E8DFD0';
+ for(var px=8;px<W;px+=22)for(var py=8;py<H;py+=22){x.fillRect(px,py,2,2)}
+ x.fillStyle='#3A2E2A';x.font='800 22px -apple-system,PingFang SC,sans-serif';
+ x.fillText($id('cvTitle').textContent||'',26,44);
+ var done=0,total=b.cards.length;
+ b.cards.forEach(function(c){
+  x.save();x.translate(c.x+c.w/2,c.y+c.h/2);x.rotate((c.rot||0)*Math.PI/180);
+  x.shadowColor='rgba(58,46,42,.12)';x.shadowBlur=6;x.shadowOffsetX=2;x.shadowOffsetY=3;
+  x.fillStyle=c.bg;x.fillRect(-c.w/2,-c.h/2,c.w,c.h);
+  x.shadowColor='transparent';
+  if(c.type==='img'&&c.src&&c.src!=='pending'){
+   var im=new Image();
+   im.onload=function(){
+    var r=Math.max(c.w/im.width,c.h/im.height);
+    var iw=im.width*r,ih=im.height*r;
+    x.drawImage(im,-iw/2,-ih/2,iw,ih);
+    clip();finish();
+   };
+   im.src=c.src;return;
+  }else{
+   x.fillStyle=c.col;x.font=(c.bold?'800':'600')+' '+(c.fs||16)+'px -apple-system,PingFang SC,sans-serif';
+   var words=(c.txt||'').split(''),line='',lines=[],lh=(c.fs||16)*1.6;
+   for(var k=0;k<words.length;k++){var t2=line+words[k];if(x.measureText(t2).width>c.w-20&&line){lines.push(line);line=words[k]}else line=t2}
+   lines.push(line);
+   lines.forEach(function(L,li){x.fillText(L,-c.w/2+10,-c.h/2+22+li*lh,c.w-20)});
+  }
+  clip();finish();
+  function clip(){x.strokeStyle='rgba(58,46,42,.15)';x.strokeRect(-c.w/2,-c.h/2,c.w,c.h)}
+ });
+ function finish(){done++;if(done>=total){
+  var a=document.createElement('a');a.download='vision-'+Date.now()+'.png';a.href=cv.toDataURL('image/png');a.click();
+  toast('PNG 已存到下载 📸');
+ }}
+ if(total===0){finish()}
+}
+/* init */
+$id('cvTitle').oninput=function(){BOARDS[CUR].title=this.textContent;save()};
+if(!BOARDS.length){BOARDS=[{title:'我的 2026',date:new Date().toLocaleDateString('zh-CN'),cards:[]}];save()}
+loadBoard(0);
+</script>
+</body>
+</html>
